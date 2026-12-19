@@ -1,0 +1,121 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Baker Crypto</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#0b1020;color:#fff;
+ font-family:Arial,sans-serif;padding:20px
+}
+header{display:flex;justify-content:space-between;align-items:center}
+h2{color:#6c9cff;margin:0}
+.sub{color:#8993aa;font-size:13px;margin-top:7px}
+button{
+ background:#23365e;color:white;border:0;
+ padding:11px 16px;border-radius:10px
+}
+.search{
+ width:100%;padding:15px;margin:25px 0 15px;
+ border:1px solid #28334b;border-radius:12px;
+ background:#151e32;color:white;font-size:15px
+}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;color:#8993aa;font-size:12px;padding:12px 4px}
+td{padding:17px 4px;border-bottom:1px solid #202b40;font-size:13px}
+.coin{font-weight:bold;font-size:15px}
+.symbol{color:#8993aa;font-size:11px;margin-top:5px}
+.up{color:#20d69a}
+.down{color:#ff647c}
+#status{color:#8993aa;font-size:12px;margin:10px 0}
+footer{text-align:center;color:#68748a;margin-top:30px;font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+ <div>
+  <h2>₿ Baker crypto</h2>
+  <div class="sub">Live Cryptocurrency Market</div>
+ </div>
+ <button onclick="loadPrices()">↻ Refresh</button>
+</header>
+
+<input id="search" class="search"
+placeholder="Search cryptocurrency..."
+oninput="render()">
+
+<div id="status">Loading market...</div>
+
+<table>
+<thead>
+<tr>
+<th>COIN</th>
+<th>PRICE</th>
+<th>24H</th>
+</tr>
+</thead>
+<tbody id="coins"></tbody>
+</table>
+
+<footer>Prices in USD · Market data by OKX</footer>
+
+<script>
+let prices=[];
+
+async function loadPrices(){
+ document.getElementById("status").innerText="Updating prices...";
+
+ try{
+  const url="https://www.okx.com/api/v5/market/tickers?instType=SPOT";
+  const response=await fetch(url);
+  const result=await response.json();
+
+  if(result.code!=="0") throw new Error("API error");
+
+  prices=result.data
+   .filter(x=>x.instId.endsWith("-USDT") && Number(x.open24h)>0)
+   .map(x=>({
+    symbol:x.instId.replace("-USDT",""),
+    price:Number(x.last),
+    change:(Number(x.last)-Number(x.open24h))/Number(x.open24h)*100,
+    volume:Number(x.volCcy24h)
+   }))
+   .sort((a,b)=>b.volume-a.volume)
+   .slice(0,100);
+
+  render();
+  document.getElementById("status").innerText=
+   "Showing "+prices.length+" cryptocurrencies · Updated now";
+
+ }catch(e){
+  document.getElementById("status").innerText=
+   "Connection error. Please try again.";
+ }
+}
+
+function render(){
+ const q=document.getElementById("search").value.toUpperCase();
+ const list=prices.filter(x=>x.symbol.includes(q));
+
+ document.getElementById("coins").innerHTML=list.map(x=>`
+ <tr>
+ <td><div class="coin">${x.symbol}</div>
+ <div class="symbol">USDT</div></td>
+ <td>$${x.price.toLocaleString("en-US",
+ {maximumSignificantDigits:7})}</td>
+ <td class="${x.change>=0?'up':'down'}">
+ ${x.change>=0?'+':''}${x.change.toFixed(2)}%
+ </td>
+ </tr>
+ `).join("");
+}
+
+loadPrices();
+setInterval(loadPrices,30000);
+</script>
+</body>
+</html>
